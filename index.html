@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Bonaparte Basin Project Area Map</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Leaflet Omnivore for KML Support -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-omnivore/0.3.4/leaflet-omnivore.min.js"></script>
+
+    <style>
+        body {
+            padding: 0;
+            margin: 0;
+        }
+        html, body, #map {
+            height: 100vh;
+            width: 100vw;
+        }
+        .custom-control {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 1px 5px rgba(0,0,0,0.4);
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+        }
+        #locate-btn {
+            position: absolute;
+            bottom: 30px;
+            right: 10px;
+            z-index: 1000;
+            background-color: white;
+            border: 2px solid rgba(0,0,0,0.2);
+            border-radius: 50%;
+            width: 44px;
+            height: 44px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        #locate-btn:hover {
+            background-color: #f4f4f4;
+        }
+        #locate-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: #1976D2;
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+<button id="locate-btn" onclick="locateUser()" title="Find My Location">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+</button>
+
+<script>
+    // Initialize map
+    var map = L.map('map').setView([-13.0, 128.0], 8);
+
+    // Base layers
+    var openStreetMap = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+    });
+    
+    var openSeaMap = L.tileLayer('https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png', {
+        attribution: 'Map data: &copy; <a href="http://www.openseamap.org">OpenSeaMap</a> contributors',
+        maxZoom: 18
+    });
+
+    var esriOcean = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 13
+    });
+    
+    var esriOceanRef = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 13
+    });
+
+    var esriOceanMap = L.layerGroup([esriOcean, esriOceanRef]);
+
+    openStreetMap.addTo(map);
+    openSeaMap.addTo(map);
+
+    // Coordinate definitions
+    var opCoords = [[-12.796083333333334, 127.58583333333333], [-12.634777777777778, 127.73397222222222], [-12.637888888888888, 128.10088888888887], [-13.306166666666668, 128.89594444444444], [-13.647972222222222, 128.58977777777778]];
+    var actCoords = [[-12.881194444444445, 127.75794444444445], [-12.702555555555556, 127.92450000000001], [-12.702499999999999, 128.10158333333334], [-13.22263888888889, 128.72319444444446], [-13.498916666666666, 128.47894444444444]];
+
+    // --- 1. Operational Area Polygon & Points ---
+    var opPolygon = L.polygon(opCoords, {
+        color: '#800080', // Purple
+        fillColor: '#800080',
+        fillOpacity: 0.2,
+        weight: 2
+    }).bindPopup('<b>Operational Area Polygon</b>');
+
+    var opPointsGroup = L.layerGroup();
+    opCoords.forEach(function(coord) {
+        L.circleMarker(coord, {
+            radius: 4,
+            color: 'red',
+            fillColor: 'red',
+            fillOpacity: 1
+        }).addTo(opPointsGroup).bindPopup('Operational Area Point');
+    });
+
+    var opLayerFull = L.layerGroup([opPolygon, opPointsGroup]).addTo(map);
+
+    // --- 2. Active Source Area Polygon & Points ---
+    var actPolygon = L.polygon(actCoords, {
+        color: 'red',
+        fillColor: 'transparent',
+        weight: 2,
+        dashArray: '5, 5'
+    }).bindPopup('<b>Active Source Area Polygon</b>');
+
+    var actPointsGroup = L.layerGroup();
+    var starIcon = L.divIcon({
+        className: 'custom-div-icon',
+        html: '<svg style="width:16px;height:16px" viewBox="0 0 24 24"><path fill="purple" d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279L12 19.446l-7.416 3.967 1.48-8.279-6.064-5.828 8.332-1.151z"/></svg>',
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+    });
+    actCoords.forEach(function(coord) {
+        L.marker(coord, {icon: starIcon}).addTo(actPointsGroup).bindPopup('Active Source Area Point');
+    });
+
+    var actLayerFull = L.layerGroup([actPolygon, actPointsGroup]).addTo(map);
+
+    // --- KML Layers Loading (Requires KML files in the same folder as this HTML) ---
+    // Make sure the names of the KML files match exactly what is listed below.
+    
+    // Turtle Foraging
+    var turtleLayer = omnivore.geojson('Turtle_Foraging_BIA.geojson', null, L.geoJson(null, {
+        style: function(feature) {
+            var name = (feature.properties && feature.properties.name) ? feature.properties.name.toLowerCase() : "";
+            if (name.includes("caretta")) return { color: '#90EE90', fillColor: '#90EE90', fillOpacity: 0.5, weight: 1 };
+            if (name.includes("chelonia")) return { color: '#4682B4', fillColor: '#4682B4', fillOpacity: 0.5, weight: 1 };
+            return { color: '#90EE90', fillColor: '#90EE90', fillOpacity: 0.5, weight: 1 };
+        }
+    }));
+
+    // 3193_MKEF
+    var mkefLayer = omnivore.kml('3193_MKEF_3.kml', null, L.geoJson(null, {
+        style: { color: '#556B2F', fillColor: '#556B2F', fillOpacity: 0.6, weight: 1 } // Olive Drab
+    }));
+
+    // 3193_MKEF 7.11km Buffer
+    var mkefBufferLayer = omnivore.kml('3193_MKEF_7.11km_buffer_3.kml', null, L.geoJson(null, {
+        style: { color: '#FFA07A', fillColor: '#FFA07A', fillOpacity: 0.4, weight: 1 } // Light Salmon/Orange
+    }));
+
+    // 3193 Marine Park
+    var marineParkLayer = omnivore.kml('3193_MarinePark_3.kml', null, L.geoJson(null, {
+        style: { color: '#8B0000', fillColor: '#8B0000', fillOpacity: 0.6, weight: 1 } // Dark Red
+    }));
+
+    // 3193 Marine Park 5km Buffer
+    var marineParkBufferLayer = omnivore.kml('3193_eos_3d_marine_parks_5km_buffer.kml', null, L.geoJson(null, {
+        style: { color: '#FF8C00', fillOpacity: 0, weight: 3 } // Thick Orange Border, transparent fill
+    }));
+
+    // Optional: Single File KML Loading (If user combined all into All_Marine_Layers.kml)
+    var combinedKmlLayer = omnivore.kml('All_Marine_Layers.kml', null, L.geoJson(null, {
+        style: function(feature) {
+            var name = (feature.properties && feature.properties.name) ? feature.properties.name.toLowerCase() : "";
+            if (name.includes("caretta")) return { color: '#90EE90', fillColor: '#90EE90', fillOpacity: 0.5, weight: 1 };
+            if (name.includes("chelonia")) return { color: '#4682B4', fillColor: '#4682B4', fillOpacity: 0.5, weight: 1 };
+            if (name.includes("mkef") && name.includes("buffer")) return { color: '#FFA07A', fillColor: '#FFA07A', fillOpacity: 0.4, weight: 1 };
+            if (name.includes("mkef")) return { color: '#556B2F', fillColor: '#556B2F', fillOpacity: 0.6, weight: 1 };
+            if (name.includes("marine_parks") && name.includes("buffer")) return { color: '#FF8C00', fillOpacity: 0, weight: 3 };
+            if (name.includes("marine_parks") || name.includes("marinepark")) return { color: '#8B0000', fillColor: '#8B0000', fillOpacity: 0.6, weight: 1 };
+            return { color: '#3388ff', fillOpacity: 0.4, weight: 1 };
+        }
+    }));
+
+
+    map.fitBounds(opPolygon.getBounds());
+
+    // Layer Controls
+    var baseMaps = {
+        "OpenStreetMap (Land)": openStreetMap,
+        "ESRI Ocean Map (Bathymetry)": esriOceanMap
+    };
+
+    var overlayMaps = {
+        "OpenSeaMap (Nautical Marks)": openSeaMap,
+        "Operational Area": opLayerFull,
+        "Active Source Area": actLayerFull,
+        "Turtle Foraging BIA": turtleLayer,
+        "3193 MKEF": mkefLayer,
+        "3193 MKEF 7.11km Buffer": mkefBufferLayer,
+        "3193 Marine Park": marineParkLayer,
+        "3193 Marine Park 5km Buffer": marineParkBufferLayer,
+        "Combined KML (If used)": combinedKmlLayer
+    };
+
+    L.control.layers(baseMaps, overlayMaps, {position: 'topright'}).addTo(map);
+
+    // User location functionality
+    var userMarker, userCircle;
+
+    function locateUser() {
+        if (!navigator.geolocation) {
+            alert("Geolocation is not supported by your browser");
+        } else {
+            navigator.geolocation.getCurrentPosition(success, error, {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            });
+        }
+    }
+
+    function success(position) {
+        var lat = position.coords.latitude;
+        var lng = position.coords.longitude;
+        var accuracy = position.coords.accuracy;
+
+        if (userMarker) {
+            map.removeLayer(userMarker);
+            map.removeLayer(userCircle);
+        }
+
+        userMarker = L.marker([lat, lng]).addTo(map)
+            .bindPopup("You are here (Accuracy: " + Math.round(accuracy) + "m)").openPopup();
+        
+        userCircle = L.circle([lat, lng], { radius: accuracy, color: '#1976D2', fillColor: '#1976D2', fillOpacity: 0.2 }).addTo(map);
+        
+        map.setView([lat, lng], 10);
+    }
+
+    function error(err) {
+        alert("Unable to retrieve your location. Please check browser permissions. Error: " + err.message);
+    }
+
+</script>
+</body>
+</html>
